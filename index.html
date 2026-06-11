@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Understanding TF-IDF: How Search Engines Identify Important Words</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #ffffff;
+      --surface:   #f6f7fb;
+      --border:    #e2e5ee;
+      --accent:    #5b4fcf;
+      --accent2:   #5b4fcf;
+      --text:      #1e1f2e;
+      --muted:     #6b7280;
+      --code-bg:   #eef0f7;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 1.0625rem;
+      line-height: 1.8;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 3rem 1.5rem 2.5rem;
+      text-align: center;
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent2);
+      background: rgba(91,79,207,0.1);
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      margin-bottom: 1.25rem;
+    }
+
+    header h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(1.9rem, 4.5vw, 2.9rem);
+      font-weight: 400;
+      line-height: 1.2;
+      color: #1e1f2e;
+      max-width: 720px;
+      margin: 0 auto 1.25rem;
+    }
+
+    .meta {
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+    .meta span { font-weight: 500; color: var(--text); }
+
+    /* ── Layout ── */
+    main {
+      max-width: 740px;
+      margin: 0 auto;
+      padding: 3rem 1.5rem 5rem;
+    }
+
+    /* ── Typography ── */
+    h2 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.55rem;
+      font-weight: 400;
+      color: #1e1f2e;
+      margin: 3rem 0 0.9rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h3 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--accent2);
+      margin: 2rem 0 0.6rem;
+      letter-spacing: 0.01em;
+    }
+
+    p { margin-bottom: 1.1rem; color: var(--text); }
+
+    strong { color: #1e1f2e; font-weight: 600; }
+
+    /* ── Formula blocks ── */
+    .formula {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.9rem;
+      background: var(--code-bg);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      margin: 1.25rem 0;
+      color: #3730a3;
+      overflow-x: auto;
+    }
+
+    /* ── Example callouts ── */
+    .example {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+      margin: 1.25rem 0;
+      font-size: 0.93rem;
+    }
+    .example-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent2);
+      margin-bottom: 0.6rem;
+    }
+    .example code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.88rem;
+      background: var(--code-bg);
+      padding: 0.15em 0.45em;
+      border-radius: 4px;
+      color: #0369a1;
+    }
+
+    /* ── Score table ── */
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 1.25rem 0;
+      font-size: 0.88rem;
+    }
+    .score-cell {
+      background: var(--bg);
+      padding: 0.6rem 0.9rem;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text);
+    }
+    .score-cell.head {
+      background: var(--code-bg);
+      color: var(--accent2);
+      font-weight: 600;
+    }
+    .score-cell.hi { color: #16a34a; }
+
+    /* ── Use-cases list ── */
+    .use-cases {
+      list-style: none;
+      margin: 0.75rem 0 1.25rem;
+    }
+    .use-cases li {
+      padding: 0.6rem 0;
+      border-bottom: 1px solid var(--border);
+      padding-left: 1.4rem;
+      position: relative;
+      color: var(--text);
+    }
+    .use-cases li::before {
+      content: '→';
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .use-cases li:last-child { border-bottom: none; }
+    .use-cases li strong { color: #1e1f2e; }
+
+    /* ── Limitations list ── */
+    .limits { list-style: none; margin: 0.75rem 0 1.25rem; }
+    .limits li {
+      padding: 0.55rem 0 0.55rem 1rem;
+      position: relative;
+      border-bottom: 1px dashed var(--border);
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+    .limits li:last-child { border-bottom: none; }
+
+    /* ── Comparison table ── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      margin: 1.25rem 0;
+    }
+    th {
+      text-align: left;
+      background: var(--code-bg);
+      color: var(--accent2);
+      padding: 0.6rem 1rem;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 0.6rem 1rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      color: var(--text);
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:nth-child(even) td { background: var(--surface); }
+
+    /* ── Highlight rule ── */
+    .highlight-rule {
+      background: rgba(91,79,207,0.06);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 8px 8px 0;
+      padding: 0.9rem 1.25rem;
+      margin: 1.25rem 0;
+      font-size: 0.95rem;
+    }
+    .highlight-rule p { margin: 0; }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.82rem;
+      padding: 2rem;
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 520px) {
+      .score-grid { grid-template-columns: 1fr 1fr; }
+      table { font-size: 0.82rem; }
+      td, th { padding: 0.5rem 0.6rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Understanding TF-IDF: How Search Engines Identify Important Words</h1>
+</header>
+
+<main>
+
+  <p>When working with text data, one of the most common challenges is figuring out which words actually matter and which ones are just noise. Think about it: in a collection of thousands of documents, words like "the", "is", and "and" show up pretty much everywhere. They tell you nothing about what a document is actually about.</p>
+
+  <p>That is where <strong>TF-IDF (Term Frequency-Inverse Document Frequency)</strong> comes in. It is a statistical technique used in search engines, information retrieval, and NLP to measure how important a word is to a specific document within a larger collection.</p>
+
+  <h2>Why Do We Need TF-IDF?</h2>
+
+  <p>Let's say you have two documents:</p>
+
+  <div class="example">
+    <div class="example-label">Example</div>
+    <p><strong>Document 1:</strong> Machine learning helps computers learn from data.</p>
+    <p><strong>Document 2:</strong> Data science uses machine learning techniques.</p>
+  </div>
+
+  <p>The word "machine" shows up in only a few documents and tells you something meaningful. But a word like "from" or "uses"? Not really.</p>
+
+  <p>If you just count how many times each word appears, common words will always dominate and your results will be misleading. TF-IDF fixes this by doing two things:</p>
+
+  <ul class="use-cases">
+    <li>Giving higher scores to words that appear frequently in a specific document</li>
+    <li>Giving lower scores to words that appear across almost every document</li>
+  </ul>
+
+  <p>The result is that you can identify which words actually describe what a document is about.</p>
+
+  <h2>The Two Parts of TF-IDF</h2>
+
+  <h3>1. Term Frequency (TF)</h3>
+
+  <p>Term Frequency measures how often a word appears in a document, normalized by the total number of words in that document.</p>
+
+  <div class="formula">TF(t, d) = (Number of times term t appears in document d) / (Total number of terms in document d)</div>
+
+  <div class="example">
+    <div class="example-label">Example</div>
+    <p>Take this document:</p>
+    <p><code>"machine learning fun learning helps solve problems"</code></p>
+    <p>Total words = 7 &nbsp;·&nbsp; Frequency of "learning" = 2</p>
+    <p><strong>TF(learning) = 2 / 7 = 0.286</strong></p>
+  </div>
+
+  <p>The more a term appears in a document, the higher its TF value.</p>
+
+  <h3>2. Inverse Document Frequency (IDF)</h3>
+
+  <p>Some words appear in almost every document. Words like "the", "is", "a" are useless for telling one document apart from another. IDF reduces the weight of these common terms.</p>
+
+  <div class="formula">IDF(t) = log<sub>10</sub>( N / df(t) )</div>
+
+  <p>Where:</p>
+  <ul class="use-cases">
+    <li><strong>N</strong> = total number of documents in the collection</li>
+    <li><strong>df(t)</strong> = number of documents that contain the term t</li>
+  </ul>
+
+  <div class="example">
+    <div class="example-label">Example — 1,000 documents</div>
+    <p>"machine" appears in 50 of them<br/>
+    <code>IDF(machine) = log10(1000 / 50) = log10(20) = 1.301</code></p>
+    <p style="margin-top:0.6rem">"the" appears in 950 of them<br/>
+    <code>IDF(the) = log10(1000 / 950) = log10(1.0526) = 0.022</code></p>
+  </div>
+
+  <p>"Machine" scores much higher because it is rare across the collection, which makes it more informative.</p>
+
+  <h2>Combining TF and IDF</h2>
+
+  <p>TF-IDF is calculated by multiplying TF and IDF:</p>
+
+  <div class="formula">TF-IDF(t, d) = TF(t, d) × IDF(t)</div>
+
+  <p>A word only gets a high TF-IDF score when it is both frequent in a specific document and uncommon across the whole collection. That combination is what signals genuine relevance.</p>
+
+  <div class="score-grid">
+    <div class="score-cell head">TF</div>
+    <div class="score-cell head">IDF</div>
+    <div class="score-cell head">TF-IDF Score</div>
+    <div class="score-cell">High</div>
+    <div class="score-cell">High</div>
+    <div class="score-cell hi">High</div>
+    <div class="score-cell">High</div>
+    <div class="score-cell">Low</div>
+    <div class="score-cell">Low</div>
+  </div>
+
+  <h2>Step-by-Step Example</h2>
+
+  <p>Let's walk through this with three short documents:</p>
+
+  <div class="example">
+    <div class="example-label">Documents</div>
+    <p><strong>D1:</strong> "I love machine learning"</p>
+    <p><strong>D2:</strong> "Machine learning is powerful"</p>
+    <p><strong>D3:</strong> "I love programming"</p>
+  </div>
+
+  <h3>Step 1: Calculate TF</h3>
+
+  <p>Each document has 4 words. Every word appears exactly once, so each gets a TF of 1/4 = 0.25.</p>
+
+  <div class="example">
+    <div class="example-label">TF values for D1</div>
+    <p><code>I = 0.25</code> &nbsp;·&nbsp; <code>love = 0.25</code> &nbsp;·&nbsp; <code>machine = 0.25</code> &nbsp;·&nbsp; <code>learning = 0.25</code></p>
+  </div>
+
+  <h3>Step 2: Calculate IDF</h3>
+
+  <p>Total documents = 3</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Word</th>
+        <th>Documents Containing It</th>
+        <th>IDF Calculation</th>
+        <th>IDF Value</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>machine</td><td>2</td><td>log10(3/2)</td><td>0.176</td></tr>
+      <tr><td>learning</td><td>2</td><td>log10(3/2)</td><td>0.176</td></tr>
+      <tr><td>love</td><td>2</td><td>log10(3/2)</td><td>0.176</td></tr>
+      <tr><td>programming</td><td>1</td><td>log10(3/1)</td><td>0.477</td></tr>
+    </tbody>
+  </table>
+
+  <p>"Programming" gets the highest IDF because it only appears in one document out of three.</p>
+
+  <h3>Step 3: Calculate TF-IDF</h3>
+
+  <div class="example">
+    <div class="example-label">Results</div>
+    <p>For "machine" in D1:<br/><code>TF-IDF = 0.25 × 0.176 = 0.044</code></p>
+    <p style="margin-top:0.6rem">For "programming" in D3:<br/><code>TF-IDF = 0.25 × 0.477 = 0.119</code></p>
+  </div>
+
+  <div class="highlight-rule">
+    <p>"Programming" gets a higher TF-IDF score because it is unique to D3, making it the most meaningful word in that document.</p>
+  </div>
+
+  <h2>Where TF-IDF Gets Used</h2>
+
+  <ul class="use-cases">
+    <li><strong>Search Engines</strong> — When you type a query, TF-IDF helps figure out which documents are most relevant to your search terms.</li>
+    <li><strong>Document Ranking</strong> — Documents with higher TF-IDF scores for the query terms get ranked higher in the results.</li>
+    <li><strong>Keyword Extraction</strong> — TF-IDF can pull out the most important and representative keywords from any article or report.</li>
+    <li><strong>Text Classification</strong> — Machine learning models for tasks like spam detection often use TF-IDF vectors as input features.</li>
+    <li><strong>Recommendation Systems</strong> — Documents with similar TF-IDF profiles can be recommended to users based on what they have read or searched for before.</li>
+  </ul>
+
+  <h2>Where TF-IDF Falls Short</h2>
+
+  <p>It is a useful tool, but it does have real limitations worth knowing.</p>
+
+  <ul class="limits">
+    <li>It does not understand word meaning. "Car" and "automobile" mean the same thing, but TF-IDF treats them as completely separate terms with no relation to each other.</li>
+    <li>It ignores word order. "Dog bites man" and "Man bites dog" produce identical TF-IDF vectors even though they mean very different things.</li>
+    <li>Sparse vectors. With a large vocabulary, you end up with huge vectors that are mostly zeros. That is expensive in terms of memory and computation.</li>
+    <li>Modern methods do better. Models like Word2Vec, GloVe, and BERT capture actual word meaning in ways TF-IDF simply cannot. If semantics matter, you will need something more powerful.</li>
+  </ul>
+
+  <p>That said, TF-IDF is still widely used because it is fast, easy to understand, and computationally cheap. For many tasks, it works well enough.</p>
+
+  <h2>From Bag of Words to TF-IDF</h2>
+
+  <p>Before TF-IDF, a common way to represent text was the <strong>Bag of Words (BoW)</strong> model. Bag of Words creates a vocabulary of all unique words and represents each document by counting how many times each word appears.</p>
+
+  <p>While simple and effective, BoW treats all words as equally important. Common words that appear in many documents can dominate the representation even though they provide little useful information. TF-IDF improves on this by reducing the importance of common terms and giving more weight to words that are distinctive to a document.</p>
+
+  <p>This makes TF-IDF more useful for tasks such as search, document ranking, and keyword extraction.</p>
+
+  <h2>TF-IDF vs Bag of Words</h2>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Feature</th>
+        <th>Bag of Words</th>
+        <th>TF-IDF</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Counts word frequency</td>
+        <td>Yes</td>
+        <td>Yes</td>
+      </tr>
+      <tr>
+        <td>Reduces importance of common words</td>
+        <td>No</td>
+        <td>Yes</td>
+      </tr>
+      <tr>
+        <td>Considers how rare a word is across documents</td>
+        <td>No</td>
+        <td>Yes</td>
+      </tr>
+      <tr>
+        <td>Better for document ranking</td>
+        <td>Limited</td>
+        <td>Yes</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Final Thoughts</h2>
+
+  <p>TF-IDF is one of those ideas that is simple on the surface but genuinely useful in practice. Instead of treating every word equally, it asks a smarter question: is this word frequent in this document but rare everywhere else?</p>
+
+  <p>That combination is what signals real meaning. And while newer models like BERT have taken over for tasks that need deep language understanding, TF-IDF still holds its own wherever speed and interpretability matter.</p>
+
+  <p>If you are just getting into NLP, this is a great place to start. Many advanced techniques build on the same core idea: figuring out which pieces of information actually matter.</p>
+
+</main>
+
+<footer>
+  Written by Achal
+</footer>
+
+</body>
+</html>

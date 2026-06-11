@@ -413,6 +413,8 @@
     <li>It does not understand word meaning. "Car" and "automobile" mean the same thing, but TF-IDF treats them as completely separate terms with no relation to each other.</li>
     <li>It ignores word order. "Dog bites man" and "Man bites dog" produce identical TF-IDF vectors even though they mean very different things.</li>
     <li>Sparse vectors. With a large vocabulary, you end up with huge vectors that are mostly zeros. That is expensive in terms of memory and computation.</li>
+    <li>Word saturation. TF-IDF generally rewards words that appear more frequently in a document. However, after a certain point, repeating the same word again and again does not add much new information. A word appearing 20 times is not necessarily twice as important as a word appearing 10 times, but basic TF-IDF does not fully capture this idea.</li>
+    <li>Document length bias. Longer documents naturally contain more words and may repeat important terms more often than shorter documents. As a result, they can sometimes receive higher TF-IDF scores even when they are not necessarily more relevant. While TF normalizes by document length, TF-IDF does not always handle differences in document size perfectly, especially when document lengths vary significantly.</li>
     <li>Modern methods do better. Models like Word2Vec, GloVe, and BERT capture actual word meaning in ways TF-IDF simply cannot. If semantics matter, you will need something more powerful.</li>
   </ul>
 
